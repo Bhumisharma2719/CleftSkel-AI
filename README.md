@@ -37,7 +37,7 @@ CleftSkel-AI/
 `-- README.md
 ```
 
-## Run locally
+## Run locally hi
 
 From the repository root, create a virtual environment and install the backend requirements:
 

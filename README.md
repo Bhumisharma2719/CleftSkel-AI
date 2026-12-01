@@ -19,7 +19,7 @@ CleftSkel-AI is a research prototype for reviewing lateral cephalogram X-rays. I
 - `backend/create_architecture_diagram.py` generates the architecture figure at `backend/artifacts/architecture.png`.
 - `backend/evaluation_metrics_plot.py` generates validation/test plots from the saved metrics JSON and current dataset.
 
-## Project structure
+## Project structure fir
 
 ```text
 CleftSkel-AI/

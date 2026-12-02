@@ -106,15 +106,15 @@ def main():
     ax.text(
         0.5, 0.065,
         "Aariz splits: 588 train / 127 validation / 126 test (N=841). "
-        "Baseline accuracy: 44.09% validation / 46.03% test; macro-F1: 17.71% / 19.75%.",
+        "Six-stage baseline accuracy: 44.09% validation / 46.03% test; macro-F1: 17.71% / 19.75%.",
         ha="center", va="center", fontsize=8.2, color=SLATE,
     )
     ax.text(0.5, 0.038,
-            "Separate experiment: model_v2.py uses deterministic balanced stage sampling and writes mobilenetv2_v2.keras.",
-            ha="center", va="center", fontsize=7.8, color=SLATE)
+            "CVMI-5 accuracy: 78.95% / 74.58%; kappa: 0.0982 / 0.1115; Brier: 0.72096 / 0.69039; ECE: 9.04% / 13.33% (validation / test).",
+            ha="center", va="center", fontsize=7.3, color=SLATE)
     ax.text(0.5, 0.015,
-            "Research prototype. Stage-mapped ages are synthetic proxies; clinician validation is required.",
-            ha="center", va="center", fontsize=8.0, color=SLATE, style="italic")
+            "Age proxy MAE/RMSE: 2.597/2.842 validation; 2.697/2.892 test years. Synthetic targets; clinician validation required.",
+            ha="center", va="center", fontsize=7.3, color=SLATE, style="italic")
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUTPUT, dpi=300, bbox_inches="tight", facecolor=WHITE)

@@ -8,8 +8,10 @@ from datetime import datetime, timezone
 from html import escape
 from io import BytesIO
 import base64
+import json
 import logging
 import os
+from pathlib import Path
 
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -18,9 +20,28 @@ from fastapi.responses import StreamingResponse
 from PIL import Image as PILImage, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 
-from model import get_model_status, predict_cva_from_image, predict_from_image, warmup_model
+from model import MODEL_PATH, get_model_status, predict_cva_from_image, predict_from_image, warmup_model
 
 logger = logging.getLogger("cleftskel")
+BASELINE_MODEL_PATH = Path(__file__).resolve().parent / "artifacts" / "mobilenetv2.keras"
+BASELINE_METRICS_PATH = Path(__file__).resolve().parent / "artifacts" / "evaluation_metrics.json"
+
+
+def _validation_summary(model_status: dict | None = None) -> dict:
+    """Prefer the checked-in-path baseline evaluation snapshot for the default model."""
+    status = model_status or get_model_status()
+    summary = status.get("validation_summary") or {}
+    if Path(MODEL_PATH).resolve() != BASELINE_MODEL_PATH:
+        return summary
+    try:
+        saved_metrics = json.loads(BASELINE_METRICS_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return summary
+    summary = dict(summary)
+    if isinstance(saved_metrics.get("cvm"), dict):
+        summary["cvm"] = saved_metrics["cvm"]
+    summary["metrics_path"] = str(BASELINE_METRICS_PATH)
+    return summary
 
 
 @asynccontextmanager
@@ -86,6 +107,8 @@ if not 0 <= GUIDANCE_SECONDARY_REVIEW_CONFIDENCE < GUIDANCE_HIGH_CONFIDENCE <= 1
 @app.get("/health")
 async def health():
     model_status = await run_in_threadpool(get_model_status)
+    model_status["evaluation_metrics_path"] = str(BASELINE_METRICS_PATH)
+    model_status["validation_summary"] = _validation_summary(model_status)
     return {"status": "ok", "service": "CLEFTSKEL-AI API", "models": model_status}
 
 
@@ -174,7 +197,7 @@ async def _predict_or_http_error(image_bytes: bytes) -> dict:
         "cva_anomaly_type_examples_not_individually_detected", "cva_subtype_detection_supported", "cva_roi_status",
         "cva_morphology_review",
     )}
-    result["validation_summary"] = get_model_status()["validation_summary"]
+    result["validation_summary"] = _validation_summary()
     return result
 
 
@@ -399,7 +422,7 @@ def _make_report(image_bytes: bytes, result: dict, filename: str, metadata: dict
     cva = result.get("cva_screening") or {}
     morphology = cva.get("cva_morphology_review") or {}
     gradcam = result.get("xai_gradcam") or {}
-    validation = result.get("validation_summary") or {}
+    validation = result.get("validation_summary") or _validation_summary()
     def evaluation_rows() -> list[tuple[str, str]]:
         rows: list[tuple[str, str]] = []
         for model_key, model_title in (("cvm", "CVM classifier"), ("cva", "CVA classifier")):
@@ -413,10 +436,20 @@ def _make_report(image_bytes: bytes, result: dict, filename: str, metadata: dict
                 if model_key == "cvm":
                     per_stage = metrics.get("per_stage_accuracy") or {}
                     rows.append((f"{model_title} {split_name} per-stage", "; ".join(f"{stage}: {values.get('accuracy_percent') if values.get('accuracy_percent') is not None else 'n/a'}% (n={values.get('support', 0)})" for stage, values in per_stage.items()) or "Unavailable"))
+                    if metrics.get("macro_f1_percent") is not None:
+                        rows.append((f"{model_title} {split_name} macro F1", f"{metrics['macro_f1_percent']}%"))
                 if metrics.get("cohen_kappa") is not None:
                     rows.append((f"{model_title} {split_name} Cohen kappa", str(metrics["cohen_kappa"])))
                 if metrics.get("expected_calibration_error_percent") is not None:
                     rows.append((f"{model_title} {split_name} ECE", f"{metrics['expected_calibration_error_percent']}% (lower is better; not calibrated certification)"))
+                if metrics.get("multiclass_brier_score") is not None:
+                    rows.append((f"{model_title} {split_name} multiclass Brier score", str(metrics["multiclass_brier_score"])))
+                age_metrics = metrics.get("skeletal_age_regression") or {}
+                if age_metrics.get("status") == "evaluated":
+                    rows.append((
+                        f"{model_title} {split_name} age proxy MAE / RMSE",
+                        f"{age_metrics.get('mae_years')} / {age_metrics.get('rmse_years')} years (synthetic stage mapping)",
+                    ))
                 if metrics.get("auc") is not None:
                     rows.append((f"{model_title} {split_name} AUC", str(metrics["auc"])))
         if not rows:
@@ -576,7 +609,7 @@ async def predict_cva(file: UploadFile = File(...)):
     try:
         result = await run_in_threadpool(predict_cva_from_image, image_bytes)
         model_status = await run_in_threadpool(get_model_status)
-        result["validation_summary"] = model_status["validation_summary"]
+        result["validation_summary"] = _validation_summary(model_status)
         result["model_status"] = {
             "training_status": model_status["training_status"],
             "cvm": model_status["cvm"],

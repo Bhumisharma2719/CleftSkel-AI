@@ -2,6 +2,8 @@
 
 CleftSkel-AI is a research prototype for reviewing lateral cephalogram X-rays. It provides a FastAPI backend and a browser dashboard for CVM stage classification, optional skeletal-age regression, Grad-CAM visualization, growth-phase context, and PDF report generation.
 
+**Project report and application baseline:** all reported application/evaluation results use the six-class pipeline in `backend/model.py`, checkpoint `backend/artifacts/mobilenetv2.keras`, and metrics snapshot `backend/artifacts/evaluation_metrics.json`. The experimental three-group `model_v2.py` outputs are excluded from the application, figures, and project results below.
+
 > **Research use only.** This project is not a validated medical device. Outputs require review by a qualified clinician and must not be used alone to diagnose a patient or select, defer, or plan treatment.
 
 ## Current capabilities
@@ -108,21 +110,9 @@ python backend\model.py --train --dataset "C:\Users\Bhumi\Desktop\Aariz" --age-l
 
 Training writes `backend/artifacts/mobilenetv2.keras` and its `.labels.json` metadata sidecar by default. Model artifacts are gitignored; keep local backups of checkpoints and metrics you need.
 
-### Experimental model v2
+### Separate experimental script
 
-`backend/model_v2.py` is an isolated next iteration. It reuses the dataset and evaluation helpers, but draws a deterministic, uniformly balanced stage sample with replacement each epoch. This increases update frequency for rare CVMI stages and gives the age head a balanced stage-proxy distribution. It keeps seed `42`, the multi-task regression head, macro-F1 checkpoint selection, and the baseline regularized head design. V2 writes to `backend/artifacts/mobilenetv2_v2.keras`, `mobilenetv2_v2.labels.json`, and `evaluation_metrics_v2.json`; it refuses to overwrite the baseline checkpoint unless an explicit override flag is supplied. Oversampling can overfit very small classes, so compare the V2 held-out test results with the baseline before promotion.
-
-Train and automatically evaluate V2:
-
-```powershell
-python backend\model_v2.py --train --dataset "C:\Users\Bhumi\Desktop\Aariz" --epochs 100 --batch-size 16
-```
-
-Evaluate an existing V2 checkpoint without retraining:
-
-```powershell
-python backend\model_v2.py --evaluate --dataset "C:\Users\Bhumi\Desktop\Aariz"
-```
+`backend/model_v2.py` and any `*_v2*` checkpoints/metrics are retained as isolated experiments. They use a three-group label mapping and are not the application model, the project report/paper results, or the source for the baseline figures. Use `backend/model.py` and its six-stage artifact paths for the work documented in this README. Do not combine v2 metrics with the six-stage baseline results.
 
 ### Optional ROI localizer
 
@@ -165,6 +155,8 @@ The preserved baseline evaluation snapshot is in `backend/artifacts/evaluation_m
 | Overall accuracy | 44.09% | 46.03% |
 | Macro F1 | 17.71% | 19.75% |
 | Cohen's kappa | 0.0982 | 0.1115 |
+| Multiclass Brier score | 0.72096 | 0.69039 |
+| Expected calibration error (ECE) | 9.04% | 13.33% |
 
 Age-proxy regression metrics:
 

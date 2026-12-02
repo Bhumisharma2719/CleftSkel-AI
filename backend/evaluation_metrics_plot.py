@@ -130,10 +130,17 @@ def main() -> None:
         f"Cohen's kappa: {validation['cohen_kappa']:.4f} validation / {test['cohen_kappa']:.4f} test"
     )
     fig.suptitle("CleftSkel-AI Preserved Baseline Evaluation", fontsize=16, weight="bold", color=NAVY, y=0.98)
+    calibration_summary = (
+        f"Multiclass Brier: {validation['multiclass_brier_score']:.5f} validation / "
+        f"{test['multiclass_brier_score']:.5f} test; ECE: "
+        f"{validation['expected_calibration_error_percent']:.2f}% / "
+        f"{test['expected_calibration_error_percent']:.2f}%"
+    )
     interpretation = "Age errors use synthetic stage-map proxy targets; they are not validated clinical age estimates."
-    fig.text(0.5, 0.055, split_summary, ha="center", fontsize=9, color=SLATE)
-    fig.text(0.5, 0.025, interpretation, ha="center", fontsize=8, color=SLATE, style="italic")
-    fig.tight_layout(rect=(0.02, 0.11, 0.98, 0.91), w_pad=2.0)
+    fig.text(0.5, 0.070, split_summary, ha="center", fontsize=8.5, color=SLATE)
+    fig.text(0.5, 0.043, calibration_summary, ha="center", fontsize=8.2, color=SLATE)
+    fig.text(0.5, 0.018, interpretation, ha="center", fontsize=7.8, color=SLATE, style="italic")
+    fig.tight_layout(rect=(0.02, 0.12, 0.98, 0.91), w_pad=2.0)
 
     output_path = Path(args.output).expanduser().resolve()
     output_path.parent.mkdir(parents=True, exist_ok=True)

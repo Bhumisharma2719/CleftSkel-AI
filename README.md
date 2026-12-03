@@ -6,7 +6,7 @@ CleftSkel-AI is a research prototype for reviewing lateral cephalogram X-rays. I
 
 > **Research use only.** This project is not a validated medical device. Outputs require review by a qualified clinician and must not be used alone to diagnose a patient or select, defer, or plan treatment.
 
-## Current capabilities
+## Current capabilities final
 
 - MobileNetV2 transfer-learning classifier for CVMI-1 through CVMI-6.
 - Baseline classifier uses sparse categorical cross-entropy, square-root-smoothed class weights clipped to `[0.5, 2.5]`, and a 128-unit ReLU task layer with L2 regularization (`1e-4`) and dropout (`0.35`).

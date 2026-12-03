@@ -1,18 +1,22 @@
-"""Render a publication-ready diagram of the configured CleftSkel-AI model.
+"""Render the six-stage CleftSkel-AI baseline architecture for publication.
 
-Run from the repository root:
+Run from the repository root::
+
     python backend/create_architecture_diagram.py
 
-Writes backend/artifacts/architecture.png at 300 DPI.
+Writes ``backend/artifacts/architecture.png`` as a 450-DPI, two-column figure.
+All reported metrics below match ``backend/artifacts/evaluation_metrics.json``.
 """
 
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
 
-OUTPUT = Path(__file__).parent / "artifacts" / "architecture.png"
+OUTPUT = Path(__file__).resolve().parent / "artifacts" / "architecture.png"
+EXPORT_DPI = 500
+FIGSIZE = (7.16, 6.65)  # IEEE double-column width, inches
 
 NAVY = "#18324B"
 SLATE = "#516A80"
@@ -24,102 +28,135 @@ INK = "#243746"
 WHITE = "#FFFFFF"
 
 
-def add_box(ax, center, size, title, detail, *, face=PALE, edge=SLATE, title_size=12):
+def add_box(ax, center, size, title, detail, *, face=PALE, edge=SLATE,
+            title_size=11.2, detail_size=8.6):
+    """Draw a consistently spaced rounded card with print-sized typography."""
     x, y = center
     width, height = size
-    patch = FancyBboxPatch(
+    ax.add_patch(FancyBboxPatch(
         (x - width / 2, y - height / 2), width, height,
-        boxstyle="round,pad=0.005,rounding_size=0.018",
-        linewidth=1.6, edgecolor=edge, facecolor=face, zorder=2,
+        boxstyle="round,pad=0.008,rounding_size=0.018",
+        linewidth=1.35, edgecolor=edge, facecolor=face, zorder=2,
+    ))
+    ax.text(
+        x, y + height * 0.20, title, ha="center", va="center",
+        fontsize=title_size, fontweight="bold", color=NAVY, zorder=3,
     )
-    ax.add_patch(patch)
-    ax.text(x, y + height * 0.23, title, ha="center", va="center",
-            fontsize=title_size, fontweight="bold", color=NAVY, zorder=3)
-    ax.text(x, y - height * 0.13, detail, ha="center", va="center",
-            fontsize=8.4, color=INK, linespacing=1.25, zorder=3)
+    ax.text(
+        x, y - height * 0.16, detail, ha="center", va="center",
+        fontsize=detail_size, color=INK, linespacing=1.22, zorder=3,
+    )
 
 
-def add_arrow(ax, start, end, *, color=SLATE, rad=0.0, linewidth=1.55):
+def add_arrow(ax, start, end, *, color=SLATE, rad=0.0):
     ax.add_patch(FancyArrowPatch(
-        start, end, arrowstyle="-|>", mutation_scale=13,
-        linewidth=linewidth, color=color,
+        start, end, arrowstyle="-|>", mutation_scale=12,
+        linewidth=1.35, color=color,
         connectionstyle=f"arc3,rad={rad}", zorder=1,
-        shrinkA=4, shrinkB=4,
+        shrinkA=3, shrinkB=3,
     ))
 
 
-def main():
-    fig, ax = plt.subplots(figsize=(12.8, 10.0), facecolor=WHITE)
+def main() -> None:
+    fig, ax = plt.subplots(figsize=FIGSIZE, facecolor=WHITE)
     ax.set_facecolor(WHITE)
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.axis("off")
-    fig.subplots_adjust(left=0.035, right=0.965, top=0.94, bottom=0.04)
-
-    ax.text(0.5, 0.978, "CleftSkel-AI System Architecture", ha="center", va="top",
-            fontsize=19, fontweight="bold", color=NAVY)
-    ax.text(0.5, 0.946, "Preserved baseline: CVM classification plus skeletal-age proxy regression",
-            ha="center", va="top", fontsize=10, color=SLATE)
-
-    # Sequential image processing and shared feature extraction.
-    add_box(ax, (0.5, 0.87), (0.66, 0.105),
-            "Input: Lateral Cephalogram X-ray",
-            "Native resolution varies by source image",
-            face=BLUE)
-    add_box(ax, (0.5, 0.715), (0.80, 0.155),
-            "Preprocessing and Training Augmentation",
-            "Resize: 224 x 224 RGB; MobileNetV2 preprocessing\nRotation +/-15 deg; shifts 0.10; zoom 0.15; horizontal flip",
-            face=PALE)
-    add_box(ax, (0.5, 0.535), (0.78, 0.13),
-            "MobileNetV2 Shared Feature Extractor",
-            "Final 35 layers fine-tuned; batch normalization frozen; Adam 1e-4\n128-unit ReLU task layer; L2 1e-4; dropout 0.35; seed 42",
-            face=BLUE)
-    add_arrow(ax, (0.5, 0.8175), (0.5, 0.7925))
-    add_arrow(ax, (0.5, 0.6375), (0.5, 0.60))
-
-    # Parallel task outputs.
-    add_box(ax, (0.275, 0.345), (0.42, 0.15),
-            "Branch A: CVM Classification",
-            "6-class softmax; sparse categorical cross-entropy\nWeights: sqrt(N / (K x class count)), clipped [0.5, 2.5]\nValidation macro-F1 checkpoint selection",
-            face=TEAL, edge="#3E8B83", title_size=11.5)
-    add_box(ax, (0.725, 0.345), (0.42, 0.15),
-            "Branch B: Skeletal-Age Regression",
-            "Parallel linear output in years; MSE loss weight 0.01\nProxy ages from stage_age_map.json:\n9.0, 10.5, 12.0, 13.5, 15.0, 16.0",
-            face=GOLD, edge="#B88A3B", title_size=11.5)
-    add_arrow(ax, (0.43, 0.47), (0.32, 0.42), rad=0.04)
-    add_arrow(ax, (0.57, 0.47), (0.68, 0.42), rad=-0.04)
-
-    # XAI and report outputs.
-    add_box(ax, (0.275, 0.155), (0.42, 0.12),
-            "Explainability: Grad-CAM",
-            "Coarse activation overlay for visual review",
-            face=PALE, edge=SLATE, title_size=11.5)
-    add_box(ax, (0.725, 0.155), (0.42, 0.12),
-            "Clinical Research PDF Dossier",
-            "Stage and confidence; age and proxy-source note; image/heatmap\nOptional CVA result; metadata; timestamp; clinician disclaimer",
-            face=BLUE, edge=NAVY, title_size=11.5)
-    add_arrow(ax, (0.275, 0.27), (0.275, 0.22), color="#3E8B83")
-    add_arrow(ax, (0.37, 0.275), (0.63, 0.215), color=SLATE, rad=-0.08)
-    add_arrow(ax, (0.725, 0.27), (0.725, 0.22), color="#B88A3B")
-    add_arrow(ax, (0.485, 0.155), (0.515, 0.155), color=NAVY)
+    fig.subplots_adjust(left=0.045, right=0.955, top=0.94, bottom=0.01)
 
     ax.text(
-        0.5, 0.065,
-        "Aariz splits: 588 train / 127 validation / 126 test (N=841). "
-        "Six-stage baseline accuracy: 44.09% validation / 46.03% test; macro-F1: 17.71% / 19.75%.",
-        ha="center", va="center", fontsize=8.2, color=SLATE,
+        0.5, 0.985, "CleftSkel-AI: Six-Stage Baseline Architecture",
+        ha="center", va="top", fontsize=15, fontweight="bold", color=NAVY,
     )
-    ax.text(0.5, 0.038,
-            "CVMI-5 accuracy: 78.95% / 74.58%; kappa: 0.0982 / 0.1115; Brier: 0.72096 / 0.69039; ECE: 9.04% / 13.33% (validation / test).",
-            ha="center", va="center", fontsize=7.3, color=SLATE)
-    ax.text(0.5, 0.015,
-            "Age proxy MAE/RMSE: 2.597/2.842 validation; 2.697/2.892 test years. Synthetic targets; clinician validation required.",
-            ha="center", va="center", fontsize=7.3, color=SLATE, style="italic")
+    ax.text(
+        0.5, 0.951, "MobileNetV2 multi-task CVM classification and age-proxy regression",
+        ha="center", va="top", fontsize=9.5, color=SLATE,
+    )
+
+    # Input, preparation, and shared backbone.
+    add_box(
+        ax, (0.5, 0.86), (0.70, 0.105),
+        "Lateral cephalogram X-ray",
+        "RGB input; source image resized to 224 x 224",
+        face=BLUE,
+    )
+    add_box(
+        ax, (0.5, 0.70), (0.82, 0.135),
+        "Preprocessing and augmentation",
+        "MobileNetV2 normalization  |  rotation +/-15 deg, shifts 0.10, zoom 0.15, flip",
+        face=PALE,
+    )
+    add_box(
+        ax, (0.5, 0.515), (0.82, 0.145),
+        "MobileNetV2 shared feature extractor",
+        "Fine-tune final 35 layers; freeze batch normalization; Adam 1e-4\n"
+        "128-unit ReLU; L2 1e-4; dropout 0.35; random seed 42",
+        face=BLUE,
+    )
+    add_arrow(ax, (0.5, 0.8075), (0.5, 0.7675))
+    add_arrow(ax, (0.5, 0.6325), (0.5, 0.5875))
+
+    # Parallel six-stage classifier and mapped-age regression head.
+    add_box(
+        ax, (0.27, 0.32), (0.42, 0.19),
+        "CVM classification head",
+        "6-class softmax (CVMI-1 to CVMI-6)\n"
+        "Sparse cross-entropy; sqrt class weights\n"
+        "Clipped to [0.5, 2.5]; select by val macro-F1",
+        face=TEAL, edge="#3E8B83", title_size=10.6, detail_size=8.1,
+    )
+    add_box(
+        ax, (0.73, 0.32), (0.42, 0.19),
+        "Skeletal-age regression head",
+        "Linear output; MSE loss weight 0.01\n"
+        "Proxy targets from stage_age_map.json\n"
+        "Age metrics reflect mapped targets",
+        face=GOLD, edge="#B88A3B", title_size=10.3, detail_size=8.1,
+    )
+    add_arrow(ax, (0.43, 0.4425), (0.31, 0.415), rad=0.04)
+    add_arrow(ax, (0.57, 0.4425), (0.69, 0.415), rad=-0.04)
+
+    # Explainability and report products.
+    add_box(
+        ax, (0.27, 0.15), (0.42, 0.10),
+        "Grad-CAM",
+        "Coarse activation overlay\nfor visual review",
+        face=PALE, edge=SLATE, title_size=10.6, detail_size=8.2,
+    )
+    add_box(
+        ax, (0.73, 0.15), (0.42, 0.10),
+        "ReportLab PDF dossier",
+        "Stage, confidence, age proxy, image\nmetadata, and research disclaimer",
+        face=BLUE, edge=NAVY, title_size=10.6, detail_size=8.0,
+    )
+    add_arrow(ax, (0.27, 0.225), (0.27, 0.20), color="#3E8B83")
+    add_arrow(ax, (0.38, 0.225), (0.62, 0.20), rad=-0.06)
+    add_arrow(ax, (0.73, 0.225), (0.73, 0.20), color="#B88A3B")
+    add_arrow(ax, (0.485, 0.15), (0.515, 0.15), color=NAVY)
+
+    # Compact baseline results footer. Each pair is validation / test.
+    ax.text(
+        0.5, 0.075,
+        "Aariz: 588 train / 127 val / 126 test (N=841)   |   Accuracy: 44.09% / 46.03%",
+        ha="center", va="center", fontsize=8.5, fontweight="bold", color=SLATE,
+    )
+    ax.text(
+        0.5, 0.048,
+        "CVMI-5 accuracy: 78.95% / 74.58%   |   Macro-F1: 17.71% / 19.75%",
+        ha="center", va="center", fontsize=8.1, color=SLATE,
+    )
+    ax.text(
+        0.5, 0.021,
+        "Age targets are stage-mapped proxies; results are research-only and require clinician validation.",
+        ha="center", va="center", fontsize=7.7, color=SLATE, style="italic",
+    )
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUTPUT, dpi=300, bbox_inches="tight", facecolor=WHITE)
+    fig.savefig(OUTPUT, dpi=EXPORT_DPI, bbox_inches="tight", facecolor=WHITE)
     plt.close(fig)
-    print(f"Saved architecture diagram: {OUTPUT.resolve()}")
+    print(f"Saved architecture diagram: {OUTPUT}")
+    print(f"Export resolution: {EXPORT_DPI} DPI; figure size: {FIGSIZE[0]} x {FIGSIZE[1]} inches")
 
 
 if __name__ == "__main__":
